@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {parseWorkerRegister,mergeWorkerRecords} from "../src/integrations/worker-field-register.ts";
+const id="550e8400-e29b-41d4-a716-446655440000";
+const stamp="2026-12-07T12:00:00.000Z";
+const photo={id,site:"QA Site",object:"Door D-017",note:"Photo",recordedAt:stamp,originalName:"door.jpg",category:"after",bytes:1024,mimeType:"image/jpeg"};
+const safety={id,site:"QA Site",kind:"inspection",title:"Door inspection",details:"Observe",action:"Review",owner:"Manager",status:"draft",recordedAt:stamp};
+const parsePhoto=(row=photo)=>parseWorkerRegister(JSON.stringify({schema:"nosmo.site-evidence-register.v1",exportedAt:stamp,records:[row]}));
+const parseSafety=(row=safety)=>parseWorkerRegister(JSON.stringify({schema:"nosmo.safety-drafts.v1",records:[row]}));
+test("accepts supported Worker exports and keeps safety status draft",()=>{assert.equal(parsePhoto()[0].type,"photo");assert.equal(parseSafety()[0].data.status,"draft");assert.throws(()=>parseSafety({...safety,status:"approved"}));});
+test("rejects unknown schema, out-of-range GPS, nonimage metadata",()=>{assert.throws(()=>parseWorkerRegister('{"schema":"unknown","records":[]}'));assert.throws(()=>parsePhoto({...photo,location:{latitude:100,longitude:0,accuracy:1,measuredAt:stamp}}));assert.throws(()=>parsePhoto({...photo,mimeType:"text/html"}));});
+test("same-type duplicates ignored, conflicting records preserved, different types distinct",()=>{const base=parsePhoto();const r=mergeWorkerRecords(base,[...parsePhoto(),...parsePhoto({...photo,note:"different"}),...parseSafety()]);assert.equal(r.added,1);assert.equal(r.duplicates,1);assert.equal(r.conflicts,1);assert.equal(r.records.length,2);assert.equal(r.records[0].data.note,"Photo");});
