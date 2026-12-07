@@ -129,6 +129,8 @@ export default function Integrations() {
         </span>
       </Link>
 
+      <Link href="/worker-field-records" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-card p-4 hover:bg-primary/5"><div><h2 className="font-semibold">Worker field records</h2><p className="text-sm text-muted-foreground">Import photo metadata and safety drafts for local review. No live synchronisation.</p></div><span className="text-sm text-primary">Open import <ArrowRight className="inline h-4 w-4"/></span></Link>
+
       <section className="space-y-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Native NOSMO modules</p>
