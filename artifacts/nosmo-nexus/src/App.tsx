@@ -26,6 +26,7 @@ import NotFound from "@/pages/not-found";
 import CardMaker from "@/pages/card-maker";
 import Plans from "@/pages/plans";
 import Integrations from "@/pages/integrations";
+import WorkerFieldRecords from "@/pages/worker-field-records";
 import SafetyConnector from "@/pages/safety-connector";
 import WorkWalletBridge from "@/pages/work-wallet-bridge";
 import Trades from "@/pages/trades";
@@ -75,6 +76,7 @@ function AppLayoutRoutes() {
           <Route path="/knowledge" component={Knowledge} />
           <Route path="/timeline" component={Timeline} />
           <Route path="/integrations" component={Integrations} />
+          <Route path="/worker-field-records" component={WorkerFieldRecords} />
           <Route path="/safety-connector" component={WorkWalletBridge} />
           <Route path="/safety-connector-demo" component={SafetyConnector} />
           <Route path="/settings" component={Settings} />

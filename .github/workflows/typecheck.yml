@@ -35,6 +35,9 @@ jobs:
       - name: Typecheck workspace
         run: pnpm run typecheck
 
+      - name: Test Worker field register import
+        run: node --experimental-strip-types --test artifacts/nosmo-nexus/tests/worker-field-register.test.mjs
+
       - name: Build Nexus web application
         env:
           PORT: 4173
@@ -62,6 +65,7 @@ jobs:
           test "$ready" = "1"
           curl --fail --silent --show-error http://127.0.0.1:3000/ > /dev/null
           curl --fail --silent --show-error http://127.0.0.1:3000/modules > /dev/null
+          curl --fail --silent --show-error http://127.0.0.1:3000/worker-field-records > /dev/null
           curl --fail --silent --show-error http://127.0.0.1:3000/workspace > /dev/null
           curl --fail --silent --show-error http://127.0.0.1:3000/safety-connector > /dev/null
           curl --fail --silent --show-error http://127.0.0.1:3000/safety-connector-demo > /dev/null
