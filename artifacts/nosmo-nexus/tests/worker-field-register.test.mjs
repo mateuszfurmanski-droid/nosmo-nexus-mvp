@@ -10,3 +10,31 @@ const parseSafety=(row=safety)=>parseWorkerRegister(JSON.stringify({schema:"nosm
 test("accepts supported Worker exports and keeps safety status draft",()=>{assert.equal(parsePhoto()[0].type,"photo");assert.equal(parseSafety()[0].data.status,"draft");assert.throws(()=>parseSafety({...safety,status:"approved"}));});
 test("rejects unknown schema, out-of-range GPS, nonimage metadata",()=>{assert.throws(()=>parseWorkerRegister('{"schema":"unknown","records":[]}'));assert.throws(()=>parsePhoto({...photo,location:{latitude:100,longitude:0,accuracy:1,measuredAt:stamp}}));assert.throws(()=>parsePhoto({...photo,mimeType:"text/html"}));});
 test("same-type duplicates ignored, conflicting records preserved, different types distinct",()=>{const base=parsePhoto();const r=mergeWorkerRecords(base,[...parsePhoto(),...parsePhoto({...photo,note:"different"}),...parseSafety()]);assert.equal(r.added,1);assert.equal(r.duplicates,1);assert.equal(r.conflicts,1);assert.equal(r.records.length,2);assert.equal(r.records[0].data.note,"Photo");});
+
+const tracking={dueDate:"2026-12-31",state:"reported-done",completionNote:"Reported repair by worker"};
+const parseV2=(row={...safety,tracking})=>parseWorkerRegister(JSON.stringify({schema:"nosmo.safety-drafts.v2",records:[row]}));
+test("v2 retains action tracking without granting approval and accepts legacy drafts",()=>{
+  const row=parseV2()[0].data;
+  assert.deepEqual(row.tracking,tracking);assert.equal(row.status,"draft");
+  assert.equal(parseV2(safety)[0].data.tracking,undefined);
+  assert.throws(()=>parseV2({...safety,status:"approved",tracking}));
+});
+test("v2 rejects invalid date, missing completion, actionless tracking and unknown states",()=>{
+  for(const t of [{...tracking,dueDate:"2026-02-30"},{...tracking,completionNote:" "},{...tracking,state:"verified"},{...tracking,state:"open"}]){
+    assert.throws(()=>parseV2({...safety,tracking:t}));
+  }
+  assert.throws(()=>parseV2({...safety,action:"",tracking}));
+  assert.doesNotThrow(()=>parseV2({...safety,action:"",tracking:{dueDate:"",state:"open",completionNote:""}}));
+});
+test("matching v1 projection is enriched by v2; inverse import cannot erase tracking",()=>{
+  const r=mergeWorkerRecords(parseSafety(),parseV2());
+  assert.equal(r.enriched,1);assert.equal(r.added,0);assert.equal(r.conflicts,0);assert.deepEqual(r.records[0].data.tracking,tracking);
+  const inverse=mergeWorkerRecords(r.records,parseSafety());
+  assert.equal(inverse.duplicates,1);assert.deepEqual(inverse.records[0].data.tracking,tracking);
+});
+test("conflicting base fields and conflicting tracking revisions stay untouched",()=>{
+  const a=mergeWorkerRecords(parseSafety(),parseV2({...safety,title:"Changed",tracking}));
+  assert.equal(a.conflicts,1);assert.equal(a.enriched,0);assert.equal(a.records[0].data.tracking,undefined);
+  const b=mergeWorkerRecords(parseV2(),parseV2({...safety,tracking:{...tracking,dueDate:"2027-01-01"}}));
+  assert.equal(b.conflicts,1);assert.deepEqual(b.records[0].data.tracking,tracking);
+});
