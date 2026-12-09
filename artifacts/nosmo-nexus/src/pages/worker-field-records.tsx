@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link } from "wouter";
 import { parseWorkerRegister, mergeWorkerRecords, type FieldRecord } from "@/integrations/worker-field-register";
+import DoorReviewCard from "./door-review-card";
 
 export default function WorkerFieldRecords() {
   const [rows,setRows]=useState<FieldRecord[]>([]);
@@ -30,8 +31,9 @@ export default function WorkerFieldRecords() {
   return <div className="mx-auto max-w-5xl space-y-4 pb-12">
     <Link href="/integrations" className="text-sm text-primary">Back to integrations</Link>
     <h1 className="text-2xl font-bold">Worker field records</h1>
-    <p className="text-sm text-muted-foreground">Local session preview. Import Worker photo metadata or safety drafts (JSON v1 or v2). Nothing is uploaded, linked to a live project, or approved. The preview is cleared on refresh. Photo originals remain in your Worker evidence ZIP.</p>
+    <DoorReviewCard />
     <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <p className="text-sm text-muted-foreground">Import other Worker photo metadata or safety drafts (JSON v1 or v2). This preview is cleared on refresh. Photo originals remain in your Worker evidence ZIP.</p>
       <label className="block text-sm font-semibold">Import register
         <input aria-label="Import Worker register" type="file" accept=".json,application/json" disabled={busy} className="mt-2 block max-w-full text-sm" onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value="";void load(f);}}/>
       </label>

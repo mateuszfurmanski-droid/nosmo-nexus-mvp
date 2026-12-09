@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {parseWorkerRegister,mergeWorkerRecords} from "../src/integrations/worker-field-register.ts";
+import { DOOR_REVIEW_ASSIGNEE, importDoorReview, parseDoorReview, updateDoorReview } from "../src/integrations/door-review.ts";
 const id="550e8400-e29b-41d4-a716-446655440000";
 const stamp="2026-12-07T12:00:00.000Z";
 const photo={id,site:"QA Site",object:"Door D-017",note:"Photo",recordedAt:stamp,originalName:"door.jpg",category:"after",bytes:1024,mimeType:"image/jpeg"};
@@ -37,4 +38,45 @@ test("conflicting base fields and conflicting tracking revisions stay untouched"
   assert.equal(a.conflicts,1);assert.equal(a.enriched,0);assert.equal(a.records[0].data.tracking,undefined);
   const b=mergeWorkerRecords(parseV2(),parseV2({...safety,tracking:{...tracking,dueDate:"2027-01-01"}}));
   assert.equal(b.conflicts,1);assert.deepEqual(b.records[0].data.tracking,tracking);
+});
+
+const doorTransfer = {
+  schema: "nosmo.door-defect-review.v1",
+  id,
+  site: "Demo Site 01",
+  object: "D-01",
+  note: "Closer needs adjustment",
+  recordedAt: stamp,
+  photo: "data:image/jpeg;base64,/9j/2Q==",
+};
+
+test("D-01 transfer rejects other sites, other objects and non-JPEG or unexpected fields", () => {
+  for (const invalid of [
+    { site: "Another project" },
+    { object: "D-02" },
+    { photo: "data:image/svg+xml;base64,PHN2Zz4=" },
+    { location: { latitude: 10, longitude: 20 } },
+  ]) {
+    assert.throws(() => parseDoorReview(JSON.stringify({ ...doorTransfer, ...invalid })));
+  }
+  assert.deepEqual(parseDoorReview(JSON.stringify(doorTransfer)), doorTransfer);
+});
+
+test("D-01 keeps the photo and records the full review, including returned work", () => {
+  const reported = importDoorReview(undefined, parseDoorReview(JSON.stringify(doorTransfer)), stamp);
+  assert.throws(() => updateDoorReview(reported, "accepted", "Too early", stamp));
+  const assigned = updateDoorReview(reported, "assigned", "", stamp);
+  assert.equal(assigned.history.at(-1).note, DOOR_REVIEW_ASSIGNEE);
+  assert.throws(() => updateDoorReview(assigned, "ready for review", " ", stamp));
+  const first = updateDoorReview(assigned, "ready for review", "Closer adjusted", stamp);
+  const returned = updateDoorReview(first, "returned", "Recheck the latch", stamp);
+  const second = updateDoorReview(returned, "ready for review", "Latch tested", stamp);
+  const accepted = updateDoorReview(second, "accepted", "Closes and latches", stamp);
+  assert.deepEqual(accepted.history.map(event => event.action), [
+    "reported", "assigned", "ready for review", "returned", "ready for review", "accepted",
+  ]);
+  assert.equal(accepted.evidence.photo, doorTransfer.photo);
+  assert.equal(importDoorReview(accepted, accepted.evidence, stamp), accepted);
+  assert.throws(() => importDoorReview(accepted, { ...accepted.evidence, note: "Different report" }, stamp));
+  assert.throws(() => updateDoorReview(accepted, "returned", "Already accepted", stamp));
 });
