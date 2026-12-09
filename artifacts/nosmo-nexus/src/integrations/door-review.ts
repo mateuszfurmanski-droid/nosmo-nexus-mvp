@@ -53,7 +53,9 @@ export async function accessDoorReview(update?: (current: DoorReview | undefined
   });
   try {
     return await new Promise((resolve, reject) => {
-      const tx = db.transaction("reviews", update ? "readwrite" : "readonly");
+      const tx = update
+        ? db.transaction("reviews", "readwrite", { durability: "strict" })
+        : db.transaction("reviews", "readonly");
       const store = tx.objectStore("reviews");
       const request = store.get("Demo Site 01/D-01");
       let review: DoorReview | undefined;
